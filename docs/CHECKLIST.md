@@ -155,7 +155,7 @@ Reference: `tests/*.cs`. Ported with a Node script, kept as `tools/port-tests/` 
 - [x] Release `0.4.0` (adds `TwMerge.parse`, see Decisions): `pom.xml` bumped, 1041 tests green on JDK 8, 11 and 17, `main` and tag `v0.4.0` pushed
 - [ ] JitPack build of `v0.4.0` confirmed and the artifact consumed from a clean Maven project
 - [x] Release `0.5.0` (rewrites the leading `!` and renamed classes, supports the other legacy opacity classes, fixes the class group of a leading `!` with a postfix modifier, see Decisions): `pom.xml` bumped, 1176 tests green on JDK 8, 11 and 17, `main` and tag `v0.5.0` pushed
-- [ ] JitPack build of `v0.5.0` confirmed and the artifact consumed from a clean Maven project
+- [x] JitPack build of `v0.5.0` confirmed (`BUILD SUCCESS`, 1 min 34 s; jar, sources, javadoc and pom published) and the artifact consumed from a clean Maven project (Java 8 target) with a fresh local repository, run on JDK 8 and 17: 24 checks of the merge, `parse` and the options turned off, no failure
 
 ---
 
