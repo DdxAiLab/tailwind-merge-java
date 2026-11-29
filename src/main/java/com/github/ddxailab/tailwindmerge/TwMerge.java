@@ -1,11 +1,8 @@
 package com.github.ddxailab.tailwindmerge;
 
-import static com.github.ddxailab.tailwindmerge.common.Validators.IS_ARBITRARY_VALUE;
-import static com.github.ddxailab.tailwindmerge.common.Validators.IS_ARBITRARY_VARIABLE;
-import static com.github.ddxailab.tailwindmerge.common.Validators.IS_NUMBER;
-
 import com.github.ddxailab.tailwindmerge.common.ArbitraryValue;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -21,14 +18,12 @@ public final class TwMerge {
 
     private static final Pattern CLASSES_SEPARATOR = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
-    /** Group of the legacy {@code bg-opacity-*} classes; it only exists while merging, it is not a config group. */
-    private static final String LEGACY_BG_OPACITY_GROUP = "bg-opacity";
-    private static final String LEGACY_BG_OPACITY_PREFIX = "bg-opacity-";
-    private static final String BG_COLOR_GROUP = "bg-color";
-
     private final TwMergeContext context;
     private final LruCache<String, String> cache;
-    private final boolean legacyBgOpacity;
+    /** The legacy opacity classes that the configuration enables. */
+    private final Set<LegacyOpacity> legacyOpacities;
+    private final boolean rewriteLegacyClassNames;
+    private final boolean rewriteLegacyImportantModifier;
 
     /** Holder idiom: the shared instance is created the first time {@link #getDefault()} is called. */
     private static final class DefaultHolder {
@@ -66,11 +61,37 @@ public final class TwMerge {
         }
         this.context = new TwMergeContext(config);
         this.cache = new LruCache<>(config.getCacheSize());
-        this.legacyBgOpacity = config.isLegacyBgOpacity();
+        this.legacyOpacities = enabledLegacyOpacities(config);
+        this.rewriteLegacyClassNames = config.isRewriteLegacyClassNames();
+        this.rewriteLegacyImportantModifier = config.isRewriteLegacyImportantModifier();
+    }
+
+    private static Set<LegacyOpacity> enabledLegacyOpacities(TwMergeConfig config) {
+        Set<LegacyOpacity> enabled = EnumSet.noneOf(LegacyOpacity.class);
+        if (config.isLegacyBgOpacity()) {
+            enabled.add(LegacyOpacity.BG);
+        }
+        if (config.isLegacyColorOpacity()) {
+            enabled.addAll(EnumSet.complementOf(EnumSet.of(LegacyOpacity.BG)));
+        }
+        return enabled;
     }
 
     /**
      * Merges the given class names, resolving any conflicts if present.
+     *
+     * <p>With the default configuration, the Tailwind CSS classes that are kept are also updated to the
+     * current syntax:</p>
+     *
+     * <ul>
+     * <li>the leading important modifier of v3 is moved to the end ({@code !p-4} becomes {@code p-4!},
+     * see {@link TwMergeConfig#setRewriteLegacyImportantModifier(boolean)});</li>
+     * <li>renamed classes get their current name ({@code flex-shrink-0} becomes {@code shrink-0}, see
+     * {@link TwMergeConfig#setRewriteLegacyClassNames(boolean)});</li>
+     * <li>an opacity class like {@code bg-opacity-50} or {@code text-opacity-50} is merged into its
+     * color (see {@link TwMergeConfig#setLegacyBgOpacity(boolean)} and
+     * {@link TwMergeConfig#setLegacyColorOpacity(boolean)}).</li>
+     * </ul>
      *
      * @param classNames the CSS classes to be merged; {@code null} and blank entries are ignored
      * @return the merged CSS classes, or an empty string if there is nothing to merge
@@ -135,11 +156,7 @@ public final class TwMerge {
         String modifier = "";
 
         if (resolution.hasPostfixModifier) {
-            // The position counts the leading "!" of Tailwind CSS v3, which the base class name no
-            // longer has. A trailing "!" takes precedence over a leading one.
-            boolean leadingImportant = info.hasImportantModifier()
-                    && singleClassName.charAt(singleClassName.length() - 1) != Constants.IMPORTANT_MODIFIER;
-            int slash = info.getPostfixModifierPosition() - (leadingImportant ? 1 : 0);
+            int slash = info.getPostfixModifierPosition();
 
             if (slash < baseClassName.length() - 1
                     && !context.isSlashPartOfValue(baseClassName, resolution.classGroupId)) {
@@ -220,12 +237,14 @@ public final class TwMerge {
         boolean hasPostfixModifier = postfixModifierPosition != null;
         String classGroupId;
 
-        String legacyOpacity = legacyBgOpacity && !hasPostfixModifier ? legacyBgOpacityValue(baseClassName) : null;
+        if (!hasPostfixModifier) {
+            Resolution legacy = resolveLegacy(baseClassName);
+            if (legacy != null) {
+                return legacy;
+            }
+        }
 
-        if (legacyOpacity != null) {
-            // A class of its own group: it does not conflict with the background color
-            classGroupId = LEGACY_BG_OPACITY_GROUP;
-        } else if (hasPostfixModifier) {
+        if (hasPostfixModifier) {
             String baseClassNameWithoutPostfix = baseClassName.substring(0, postfixModifierPosition);
             classGroupId = context.getClassGroupId(baseClassNameWithoutPostfix);
 
@@ -255,7 +274,33 @@ public final class TwMerge {
             hasPostfixModifier = false;
         }
 
-        return new Resolution(classGroupId, hasPostfixModifier, legacyOpacity);
+        return new Resolution(classGroupId, hasPostfixModifier);
+    }
+
+    /**
+     * Finds the class group of a class of an older Tailwind CSS version that has to be updated.
+     *
+     * @param baseClassName a base class name without a postfix modifier
+     * @return the resolution, or {@code null} if the class is not a legacy one that is enabled
+     */
+    private Resolution resolveLegacy(String baseClassName) {
+        for (LegacyOpacity opacity : legacyOpacities) {
+            String value = opacity.opacityOf(baseClassName);
+            if (value != null) {
+                return new Resolution(opacity.getClassGroupId(), false, null, opacity, value);
+            }
+        }
+
+        String currentName = rewriteLegacyClassNames ? LegacyClassNames.currentNameOf(baseClassName) : null;
+        if (currentName == null) {
+            return null;
+        }
+
+        // A custom configuration may not have the class group of the current name
+        String classGroupId = context.getClassGroupId(currentName);
+        return isNullOrEmpty(classGroupId)
+                ? null
+                : new Resolution(classGroupId, false, currentName, null, null);
     }
 
     private String merge(String classList) {
@@ -303,13 +348,12 @@ public final class TwMerge {
             }
 
             // Tailwind class not in conflict
+            String text = toCurrentSyntax(originalClassName, info, resolution.currentBaseClassName);
             kept.add(new KeptClass(
-                    originalClassName, modifierId, classGroupId, hasPostfixModifier, resolution.legacyOpacity));
+                    text, modifierId, classGroupId, hasPostfixModifier, resolution.opacity, resolution.opacityValue));
         }
 
-        if (legacyBgOpacity) {
-            applyLegacyBgOpacity(kept);
-        }
+        applyLegacyOpacities(kept);
 
         StringBuilder result = new StringBuilder();
         for (int i = kept.size() - 1; i >= 0; i--) {
@@ -322,39 +366,65 @@ public final class TwMerge {
     }
 
     /**
-     * Moves the value of every surviving legacy {@code bg-opacity-*} class (Tailwind CSS v3) into the
-     * surviving {@code bg-<color>} class that has the same modifiers, as {@code bg-<color>/<value>}, and
-     * drops the {@code bg-opacity-*} class. A {@code bg-opacity-*} class with no matching color is kept.
-     * A color that already has its own {@code /<value>} keeps it, as in Tailwind CSS v3 where an explicit
-     * alpha ignores {@code bg-opacity-*}; the {@code bg-opacity-*} class is dropped.
+     * Moves the value of every surviving legacy opacity class (Tailwind CSS v3), like
+     * {@code text-opacity-50}, into the surviving colors of its utility that have the same modifiers,
+     * as {@code text-<color>/<value>}, and drops the opacity class. An opacity class with no matching
+     * color is kept. A color that already has its own {@code /<value>} keeps it, as in Tailwind CSS v3
+     * where an explicit alpha ignores the opacity class; the opacity class is dropped.
      */
-    private static void applyLegacyBgOpacity(List<KeptClass> kept) {
+    private static void applyLegacyOpacities(List<KeptClass> kept) {
         for (int i = 0; i < kept.size(); i++) {
             KeptClass opacity = kept.get(i);
-            if (opacity.legacyOpacity == null) {
+            if (opacity.opacity == null) {
                 continue;
             }
 
-            // At most one background color per modifiers survives the conflict resolution
-            KeptClass color = null;
-            for (KeptClass candidate : kept) {
-                if (BG_COLOR_GROUP.equals(candidate.classGroupId)
-                        && opacity.modifierId.equals(candidate.modifierId)) {
-                    color = candidate;
-                    break;
+            // Several border colors may survive, one per side; the other utilities have at most one
+            boolean hasColor = false;
+            for (KeptClass color : kept) {
+                if (opacity.opacity.appliesTo(color.classGroupId)
+                        && opacity.modifierId.equals(color.modifierId)) {
+                    hasColor = true;
+                    if (!color.hasPostfixModifier) {
+                        color.text = withOpacity(color.text, opacity.opacityValue);
+                    }
                 }
             }
 
-            if (color == null) {
-                continue;
+            if (hasColor) {
+                kept.remove(i);
+                i--;
             }
-
-            if (!color.hasPostfixModifier) {
-                color.text = withOpacity(color.text, opacity.legacyOpacity);
-            }
-            kept.remove(i);
-            i--;
         }
+    }
+
+    /**
+     * Writes a Tailwind class in the current syntax: with the current name of a renamed class and, if
+     * the configuration says so, with the important modifier at the end ({@code hover:!p-4} becomes
+     * {@code hover:p-4!}). The prefix and the variants are not changed.
+     *
+     * @param currentBaseClassName the current name of the base class name, or {@code null} if it has not
+     *                             changed
+     */
+    private String toCurrentSyntax(String className, ClassModifiersInfo info, String currentBaseClassName) {
+        boolean important = info.hasImportantModifier();
+        boolean leading = important && className.charAt(className.length() - 1) != Constants.IMPORTANT_MODIFIER;
+        boolean moveImportant = leading && rewriteLegacyImportantModifier;
+        if (currentBaseClassName == null && !moveImportant) {
+            return className;
+        }
+
+        // Everything before the base class name and its important modifier, wherever that one is
+        String baseClassName = info.getBaseClassName();
+        String start = className.substring(0, className.length() - baseClassName.length() - (important ? 1 : 0));
+        String name = currentBaseClassName != null ? currentBaseClassName : baseClassName;
+
+        if (!important) {
+            return start + name;
+        }
+        return leading && !moveImportant
+                ? start + Constants.IMPORTANT_MODIFIER + name
+                : start + name + Constants.IMPORTANT_MODIFIER;
     }
 
     /** Appends {@code /<opacity>} to a class, before its trailing important modifier if it has one. */
@@ -365,60 +435,57 @@ public final class TwMerge {
         return body + '/' + opacity + (trailingImportant ? String.valueOf(Constants.IMPORTANT_MODIFIER) : "");
     }
 
-    /**
-     * Gets the opacity of a legacy {@code bg-opacity-<value>} base class name.
-     *
-     * @return the value ({@code 50}, {@code [0.35]}, {@code (--my-opacity)}), or {@code null} if the
-     *         class is not a legacy background opacity class
-     */
-    private static String legacyBgOpacityValue(String baseClassName) {
-        if (!baseClassName.startsWith(LEGACY_BG_OPACITY_PREFIX)) {
-            return null;
-        }
-
-        String value = baseClassName.substring(LEGACY_BG_OPACITY_PREFIX.length());
-        return IS_NUMBER.test(value) || IS_ARBITRARY_VALUE.test(value) || IS_ARBITRARY_VARIABLE.test(value)
-                ? value
-                : null;
-    }
-
     /** The class group of a Tailwind class and how it was found. */
     private static final class Resolution {
         final String classGroupId;
         /** Whether the class group was found treating the {@code /} as a postfix modifier. */
         final boolean hasPostfixModifier;
-        /** The value of a legacy {@code bg-opacity-*} class, otherwise {@code null}. */
-        final String legacyOpacity;
+        /** The current name of a renamed base class name, otherwise {@code null}. */
+        final String currentBaseClassName;
+        /** The kind of a legacy opacity class, otherwise {@code null}. */
+        final LegacyOpacity opacity;
+        /** The value of a legacy opacity class, otherwise {@code null}. */
+        final String opacityValue;
 
-        Resolution(String classGroupId, boolean hasPostfixModifier, String legacyOpacity) {
+        Resolution(String classGroupId, boolean hasPostfixModifier) {
+            this(classGroupId, hasPostfixModifier, null, null, null);
+        }
+
+        Resolution(String classGroupId, boolean hasPostfixModifier, String currentBaseClassName,
+                LegacyOpacity opacity, String opacityValue) {
             this.classGroupId = classGroupId;
             this.hasPostfixModifier = hasPostfixModifier;
-            this.legacyOpacity = legacyOpacity;
+            this.currentBaseClassName = currentBaseClassName;
+            this.opacity = opacity;
+            this.opacityValue = opacityValue;
         }
     }
 
     /** A class that survived the conflict resolution, with what is needed to merge legacy opacities. */
     private static final class KeptClass {
-        /** The class as written; rewritten when an opacity is merged into it. */
+        /** The class as it goes into the result: as written, or updated to the current syntax. */
         String text;
         /** Variants and important modifier, or {@code null} for classes that are not Tailwind classes. */
         final String modifierId;
         final String classGroupId;
         final boolean hasPostfixModifier;
-        /** The value of a legacy {@code bg-opacity-*} class, otherwise {@code null}. */
-        final String legacyOpacity;
+        /** The kind of a legacy opacity class, otherwise {@code null}. */
+        final LegacyOpacity opacity;
+        /** The value of a legacy opacity class, otherwise {@code null}. */
+        final String opacityValue;
 
         KeptClass(String text, String modifierId, String classGroupId, boolean hasPostfixModifier,
-                String legacyOpacity) {
+                LegacyOpacity opacity, String opacityValue) {
             this.text = text;
             this.modifierId = modifierId;
             this.classGroupId = classGroupId;
             this.hasPostfixModifier = hasPostfixModifier;
-            this.legacyOpacity = legacyOpacity;
+            this.opacity = opacity;
+            this.opacityValue = opacityValue;
         }
 
         static KeptClass unrelated(String text) {
-            return new KeptClass(text, null, null, false, null);
+            return new KeptClass(text, null, null, false, null, null);
         }
     }
 

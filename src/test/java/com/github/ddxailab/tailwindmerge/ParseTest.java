@@ -168,21 +168,32 @@ class ParseTest {
         assertEquals("", parsed.getModifier());
     }
 
-    /**
-     * {@code merge} resolves the class group of a class with a v3 important modifier and a postfix
-     * modifier using a position that is off by one, as the reference does. The parser reports the same
-     * group, with the modifier correctly separated.
-     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "p-4", "-m-4", "w-1/2", "text-lg/7", "text-[14px]/6", "text-lg/(--leading)", "bg-red-300/50",
+        "bg-[#B91C1C]/[var(--a,1/2)]", "w-1/2/50", "[color:red]/50", "@container/sidebar",
+        "@container-size/sidebar", "bg-opacity-50", "foo/50",
+    })
+    void classifiesBothImportantSyntaxesTheSameWay(String baseClassName) {
+        ParsedClass leading = twMerge.parse("hover:!" + baseClassName);
+        ParsedClass trailing = twMerge.parse("hover:" + baseClassName + "!");
+
+        assertAll(
+                () -> assertEquals("hover:!" + baseClassName, leading.getClassName()),
+                () -> assertTrue(leading.isImportant()),
+                () -> assertEquals(trailing.getVariants(), leading.getVariants()),
+                () -> assertEquals(trailing.getBaseClassName(), leading.getBaseClassName()),
+                () -> assertEquals(trailing.getModifier(), leading.getModifier()),
+                () -> assertEquals(trailing.getClassGroupId(), leading.getClassGroupId()));
+    }
+
     @Test
-    void reportsTheSameClassGroupAsMergeForALeadingImportantModifier() {
+    void readsAPostfixModifierAfterALeadingImportantModifier() {
         ParsedClass parsed = twMerge.parse("!text-lg/7");
 
         assertEquals("text-lg", parsed.getBaseClassName());
         assertEquals("7", parsed.getModifier());
-        assertEquals("text-color", parsed.getClassGroupId());
-        // merge agrees: it does not see a conflict between these two font sizes
-        assertEquals("!text-lg/7 !text-sm", twMerge.merge("!text-lg/7 !text-sm"));
-        assertEquals("font-size", twMerge.parse("text-lg/7!").getClassGroupId());
+        assertEquals("font-size", parsed.getClassGroupId());
     }
 
     static Stream<Arguments> arbitraryValues() {
@@ -349,6 +360,18 @@ class ParseTest {
         TwMergeConfig config = new TwMergeConfig();
         config.setLegacyBgOpacity(false);
         assertEquals("bg-color", new TwMerge(config).parse("bg-opacity-50").getClassGroupId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"text", "border", "ring", "divide"})
+    void reportsTheLegacyColorOpacityGroups(String utility) {
+        String className = utility + "-opacity-50";
+
+        assertEquals(utility + "-opacity", twMerge.parse(className).getClassGroupId());
+
+        TwMergeConfig config = new TwMergeConfig();
+        config.setLegacyColorOpacity(false);
+        assertEquals(utility + "-color", new TwMerge(config).parse(className).getClassGroupId());
     }
 
     @Test

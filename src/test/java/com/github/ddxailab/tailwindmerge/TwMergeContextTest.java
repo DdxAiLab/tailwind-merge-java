@@ -221,6 +221,15 @@ class TwMergeContextTest {
     }
 
     @Test
+    void splitModifiersLocatesThePostfixModifierAfterALegacyImportantModifier() {
+        ClassModifiersInfo info = context.splitModifiers("hover:!text-lg/7");
+
+        assertEquals("text-lg/7", info.getBaseClassName());
+        assertEquals(Integer.valueOf(7), info.getPostfixModifierPosition());
+        assertNull(context.splitModifiers("!/foo").getPostfixModifierPosition());
+    }
+
+    @Test
     void splitModifiersUsesTheLastSlash() {
         ClassModifiersInfo info = context.splitModifiers("w-1/2/3");
 

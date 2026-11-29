@@ -87,16 +87,16 @@ An immutable value created by `TwMerge.parse`. No method returns `null`.
 | `String getModifier()` | The text after the `/` (`bg-red-300/50`, `text-lg/7`), or `""`. The slash of a fraction (`w-1/2`) is not a modifier |
 | `Optional<ArbitraryValue> getArbitraryValue()` | The `[...]` or `(...)` value of the utility (`w-[10px]`, `text-(length:--x)`) |
 | `Optional<ParsedClass.ArbitraryProperty> getArbitraryProperty()` | The declaration of an arbitrary property (`[padding:1rem]`), with `getName()` and `getValue()` |
-| `String getClassGroupId()` | The class group ID (`arbitrary..<property>` for arbitrary properties, `bg-opacity` for the legacy `bg-opacity-*` classes), or `""` |
+| `String getClassGroupId()` | The class group ID (`arbitrary..<property>` for arbitrary properties, `<utility>-opacity` for the [legacy opacity classes](./features.md#merges-the-legacy-opacity-classes), the group of the current name for a [renamed class](./features.md#renames-classes-of-older-versions)), or `""` |
 | `boolean isRecognized()` | Whether the class belongs to a class group |
 | `boolean isExternal()` | Whether a prefix is configured and the class lacks it |
 
 For a class that is not recognized only the class name, the variants, the important modifier and the base class
 name are filled in. An external class is not interpreted at all: its base class name is the whole class name.
 
-When the leading `!` of Tailwind CSS v3 is combined with a postfix modifier (`!text-lg/7`), `merge` resolves the
-class group with a position that is off by one, as the reference does, and `parse` reports that same group
-(`text-color` instead of `font-size`), or none. The trailing form (`text-lg/7!`) is not affected.
+Both forms of the important modifier are parsed alike: `!text-lg/7` and `text-lg/7!` differ only in the class
+name. `parse` reports the class as written; it is `merge` that
+[rewrites the old syntax](./features.md#updates-classes-to-the-current-tailwind-css-syntax).
 
 ## `ArbitraryValue`
 
@@ -137,7 +137,10 @@ Each property has a getter and a setter (`getCacheSize` / `setCacheSize`, ...).
 | Property | Type | Description |
 | --- | --- | --- |
 | `cacheSize` | `int` | Maximum size of the LRU cache used for memoizing results. The default is 500; a value lower than 1 turns the cache off |
-| `legacyBgOpacity` | `boolean` | Whether the legacy `bg-opacity-*` classes (Tailwind CSS v3) are supported: they do not remove the background color and are merged into it as `bg-<color>/<value>`. The default is `true`; see [Features](./features.md#supports-the-legacy-bg-opacity--classes) |
+| `legacyBgOpacity` | `boolean` | Whether the legacy `bg-opacity-*` classes (Tailwind CSS v3) are supported: they do not remove the background color and are merged into it as `bg-<color>/<value>`. The default is `true`; see [Features](./features.md#merges-the-legacy-opacity-classes) |
+| `legacyColorOpacity` | `boolean` | The same for the legacy `text-opacity-*`, `border-opacity-*`, `ring-opacity-*` and `divide-opacity-*` classes. The default is `true` |
+| `rewriteLegacyClassNames` | `boolean` | Whether `merge` gives renamed classes their current name (`flex-shrink-0` → `shrink-0`). The default is `true`; see [Features](./features.md#renames-classes-of-older-versions) |
+| `rewriteLegacyImportantModifier` | `boolean` | Whether `merge` moves the leading `!` of Tailwind CSS v3 to the end (`hover:!p-4` → `hover:p-4!`). The default is `true`; see [Features](./features.md#moves-the-important-modifier-to-the-end) |
 | `prefix` | `String` | Custom prefix of all the Tailwind CSS generated utility classes |
 | `theme` | `Map<String, List<Object>>` | Theme scales |
 | `classGroups` | `Map<String, ClassGroup>` | Class groups |

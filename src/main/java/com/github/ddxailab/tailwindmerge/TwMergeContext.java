@@ -249,8 +249,13 @@ final class TwMergeContext {
         String baseClassName = stripImportantModifier(baseClassNameWithImportantModifier);
         boolean hasImportantModifier = !baseClassName.equals(baseClassNameWithImportantModifier);
 
-        Integer postfixPosition =
-                postfixModifierPosition > modifierStart ? Integer.valueOf(postfixModifierPosition - modifierStart) : null;
+        // The position is relative to the base class name, so the leading "!" of Tailwind CSS v3 does
+        // not count. The reference counts it, which gives "!text-lg/7" the wrong class group.
+        int baseClassNameStart =
+                modifierStart + (baseClassNameWithImportantModifier.startsWith(baseClassName) ? 0 : 1);
+        Integer postfixPosition = postfixModifierPosition > baseClassNameStart
+                ? Integer.valueOf(postfixModifierPosition - baseClassNameStart)
+                : null;
 
         return new ClassModifiersInfo(modifiers, hasImportantModifier, baseClassName, postfixPosition);
     }

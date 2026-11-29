@@ -162,6 +162,9 @@ accept any name, so `bg-anything` is recognized as `bg-color`.
 
 ### Limitation: leading `!` combined with a modifier
 
+> **Fixed in 0.5.0.** What follows describes 0.4.0. Since 0.5.0 both forms of the `!` are classified alike and `merge`
+> rewrites the old one (`!p-4` → `p-4!`); see [Features](./features.md#moves-the-important-modifier-to-the-end).
+
 When a class uses the leading `!` of v3 **and also** a modifier, `merge` computes the position of the slash off by one
 character. This behavior is inherited from the reference library. `parse` splits the base class and the modifier correctly,
 but reports the same group `merge` uses, which may not be the expected one:

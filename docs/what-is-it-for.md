@@ -40,6 +40,18 @@ static String input(String cssClass) {
 `TwMerge` overrides conflicting classes and keeps everything else untouched. In the case of the one-off input,
 the input is now rendered with the classes `border rounded p-3`.
 
+## Classes written for an older Tailwind CSS version
+
+While merging, `TwMerge` also
+[updates some old syntax to the current one](./features.md#updates-classes-to-the-current-tailwind-css-syntax),
+which helps when a project moves to Tailwind CSS v4 but some class strings are still written the v3 way.
+
+```java
+twMerge.merge("!p-4"); // → "p-4!"
+twMerge.merge("flex-shrink-0"); // → "shrink-0"
+twMerge.merge("bg-red-300 bg-opacity-50"); // → "bg-red-300/50"
+```
+
 ---
 
 [Back to overview](./README.md)

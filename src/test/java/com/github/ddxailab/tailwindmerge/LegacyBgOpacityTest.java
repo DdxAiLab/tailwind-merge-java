@@ -44,7 +44,9 @@ class LegacyBgOpacityTest {
                         "bg-red-300/50 hover:bg-blue-500/25"),
                 // The important modifier, in both syntaxes
                 Arguments.of("bg-red-300! bg-opacity-50!", "bg-red-300/50!"),
-                Arguments.of("!bg-red-300 !bg-opacity-50", "!bg-red-300/50"),
+                Arguments.of("!bg-red-300 !bg-opacity-50", "bg-red-300/50!"),
+                Arguments.of("!bg-red-300 bg-opacity-50!", "bg-red-300/50!"),
+                Arguments.of("hover:!bg-red-300/25 hover:!bg-opacity-50", "hover:bg-red-300/25!"),
                 Arguments.of("bg-red-300! bg-opacity-50", "bg-red-300! bg-opacity-50"),
                 // An explicit opacity of the color wins, as in Tailwind CSS v3
                 Arguments.of("bg-red-300/25 bg-opacity-50", "bg-red-300/25"),
@@ -54,9 +56,9 @@ class LegacyBgOpacityTest {
                 Arguments.of("bg-cover bg-opacity-50 bg-red-300", "bg-cover bg-red-300/50"),
                 // Values that are not an opacity are the same as before: a color called "opacity-foo"
                 Arguments.of("bg-opacity-foo bg-red-300", "bg-red-300"),
-                // Other opacity utilities are untouched
+                // Other opacity utilities do not change the background color
                 Arguments.of("opacity-50 bg-red-300", "opacity-50 bg-red-300"),
-                Arguments.of("text-opacity-50 text-red-300", "text-red-300"));
+                Arguments.of("text-opacity-50 bg-red-300", "text-opacity-50 bg-red-300"));
     }
 
     @ParameterizedTest

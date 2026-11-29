@@ -3,6 +3,9 @@
 A utility to efficiently merge [Tailwind CSS](https://tailwindcss.com) classes in Java without style conflicts.
 
 - Supports Tailwind CSS v4 up to v4.3 (the same target as the reference project)
+- [Updates classes to the current Tailwind CSS syntax](./features.md#updates-classes-to-the-current-tailwind-css-syntax):
+  `!p-4` becomes `p-4!`, `flex-shrink-0` becomes `shrink-0`, and `bg-red-300 bg-opacity-50` becomes
+  `bg-red-300/50`
 - Thread-safe LRU caching
 - Compatible with Java 8 or newer, no runtime dependencies
 

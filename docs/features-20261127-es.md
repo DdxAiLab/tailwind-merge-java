@@ -160,6 +160,9 @@ color aceptan cualquier nombre, por lo que `bg-cualquiercosa` se reconoce como `
 
 ### Limitación: `!` inicial combinado con un modificador
 
+> **Corregido en 0.5.0.** Lo que sigue describe la versión 0.4.0. Desde 0.5.0 las dos formas del `!` se clasifican igual y
+> `merge` reescribe la antigua (`!p-4` → `p-4!`); ver [Features](./features.md#moves-the-important-modifier-to-the-end).
+
 Cuando una clase usa el `!` inicial de v3 **y además** un modificador, `merge` calcula la posición de la barra desplazada un
 carácter. Es un comportamiento heredado de la librería de referencia. `parse` separa bien la clase base y el modificador,
 pero informa del mismo grupo que usa `merge`, que puede no ser el esperado:

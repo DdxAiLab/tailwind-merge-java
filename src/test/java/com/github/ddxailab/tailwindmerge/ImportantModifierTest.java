@@ -23,6 +23,10 @@ class ImportantModifierTest {
         "![--my-var:20px] ![--my-var:30px] | ![--my-var:30px]",
     })
     void mergeClassesWithImportantModifierMergesCorrectly(String classLists, String expected) {
-        assertEquals(expected, new TwMerge().merge(classLists));
+        // The expected values are the ones of the reference, which keeps the "!" where it was written
+        TwMergeConfig config = new TwMergeConfig();
+        config.setRewriteLegacyImportantModifier(false);
+
+        assertEquals(expected, new TwMerge(config).merge(classLists));
     }
 }

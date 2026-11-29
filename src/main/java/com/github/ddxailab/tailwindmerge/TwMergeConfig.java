@@ -26,6 +26,9 @@ public class TwMergeConfig {
 
     private int cacheSize;
     private boolean legacyBgOpacity;
+    private boolean legacyColorOpacity;
+    private boolean rewriteLegacyClassNames;
+    private boolean rewriteLegacyImportantModifier;
     private String prefix;
     private Map<String, List<Object>> theme;
     private Map<String, ClassGroup> classGroups;
@@ -40,6 +43,9 @@ public class TwMergeConfig {
     public TwMergeConfig() {
         cacheSize = 500;
         legacyBgOpacity = true;
+        legacyColorOpacity = true;
+        rewriteLegacyClassNames = true;
+        rewriteLegacyImportantModifier = true;
         theme = createDefaultTheme();
         classGroups = new LinkedHashMap<>(378);
         LayoutClassGroups.addTo(classGroups);
@@ -144,6 +150,93 @@ public class TwMergeConfig {
      */
     public void setLegacyBgOpacity(boolean legacyBgOpacity) {
         this.legacyBgOpacity = legacyBgOpacity;
+    }
+
+    /**
+     * Tells whether the legacy {@code text-opacity-*}, {@code border-opacity-*}, {@code ring-opacity-*}
+     * and {@code divide-opacity-*} classes of Tailwind CSS v3 are supported.
+     *
+     * @return {@code true} (the default) if those classes do not conflict with their colors and are
+     *         merged into them
+     * @see #setLegacyColorOpacity(boolean)
+     */
+    public boolean isLegacyColorOpacity() {
+        return legacyColorOpacity;
+    }
+
+    /**
+     * Sets whether the legacy {@code text-opacity-*}, {@code border-opacity-*}, {@code ring-opacity-*}
+     * and {@code divide-opacity-*} classes of Tailwind CSS v3 are supported.
+     *
+     * <p>They work like {@code bg-opacity-*} (see {@link #setLegacyBgOpacity(boolean)}):
+     * {@code text-red-300 text-opacity-50} becomes {@code text-red-300/50}. A
+     * {@code border-opacity-*} class applies to the border colors of every side. When disabled, each of
+     * them is just another color of its utility.</p>
+     *
+     * @param legacyColorOpacity {@code true} to support the legacy classes
+     */
+    public void setLegacyColorOpacity(boolean legacyColorOpacity) {
+        this.legacyColorOpacity = legacyColorOpacity;
+    }
+
+    /**
+     * Tells whether the merge gives renamed classes of older Tailwind CSS versions their current name.
+     *
+     * @return {@code true} (the default) if a class like {@code flex-shrink-0} is understood and written
+     *         as {@code shrink-0}
+     * @see #setRewriteLegacyClassNames(boolean)
+     */
+    public boolean isRewriteLegacyClassNames() {
+        return rewriteLegacyClassNames;
+    }
+
+    /**
+     * Sets whether the merge gives renamed classes of older Tailwind CSS versions their current name.
+     *
+     * <p>When enabled, these classes conflict like their current name, which is what the result of the
+     * merge holds:</p>
+     *
+     * <ul>
+     * <li>{@code bg-gradient-to-*} becomes {@code bg-linear-to-*}</li>
+     * <li>{@code decoration-slice} and {@code decoration-clone} become {@code box-decoration-slice} and
+     * {@code box-decoration-clone}</li>
+     * <li>{@code flex-grow*} and {@code flex-shrink*} become {@code grow*} and {@code shrink*}</li>
+     * <li>{@code overflow-ellipsis} becomes {@code text-ellipsis}</li>
+     * <li>{@code order-none} becomes {@code order-0}</li>
+     * </ul>
+     *
+     * <p>When disabled, they are interpreted with the class groups alone, which do not know most of
+     * them.</p>
+     *
+     * @param rewriteLegacyClassNames {@code true} to rewrite the legacy names
+     */
+    public void setRewriteLegacyClassNames(boolean rewriteLegacyClassNames) {
+        this.rewriteLegacyClassNames = rewriteLegacyClassNames;
+    }
+
+    /**
+     * Tells whether the merge rewrites the leading important modifier of Tailwind CSS v3.
+     *
+     * @return {@code true} (the default) if a class like {@code !p-4} is written as {@code p-4!} in the
+     *         result of a merge
+     * @see #setRewriteLegacyImportantModifier(boolean)
+     */
+    public boolean isRewriteLegacyImportantModifier() {
+        return rewriteLegacyImportantModifier;
+    }
+
+    /**
+     * Sets whether the merge rewrites the leading important modifier of Tailwind CSS v3.
+     *
+     * <p>When enabled, the Tailwind CSS classes that the merge keeps are written with the {@code !} at
+     * the end, as in Tailwind CSS v4: {@code hover:!p-4} becomes {@code hover:p-4!}. Classes that are not
+     * Tailwind CSS classes are never changed. When disabled, the {@code !} stays where it was written.
+     * Both syntaxes are understood and conflict with each other either way.</p>
+     *
+     * @param rewriteLegacyImportantModifier {@code true} to rewrite the legacy syntax
+     */
+    public void setRewriteLegacyImportantModifier(boolean rewriteLegacyImportantModifier) {
+        this.rewriteLegacyImportantModifier = rewriteLegacyImportantModifier;
     }
 
     /**

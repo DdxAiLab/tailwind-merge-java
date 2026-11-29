@@ -57,6 +57,10 @@ class ArbitraryPropertiesTest {
     @ParameterizedTest
     @MethodSource("mergeArbitraryPropertiesWithImportantModifierMergesCorrectlyCases")
     void mergeArbitraryPropertiesWithImportantModifierMergesCorrectly(String classLists, String expected) {
-        assertEquals(expected, new TwMerge().merge(classLists));
+        // The expected values are the ones of the reference, which keeps the "!" where it was written
+        TwMergeConfig config = new TwMergeConfig();
+        config.setRewriteLegacyImportantModifier(false);
+
+        assertEquals(expected, new TwMerge(config).merge(classLists));
     }
 }

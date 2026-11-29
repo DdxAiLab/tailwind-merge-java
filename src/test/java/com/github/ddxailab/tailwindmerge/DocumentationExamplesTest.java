@@ -89,6 +89,41 @@ class DocumentationExamplesTest {
     }
 
     @Test
+    void featuresLegacyColorOpacity() {
+        assertEquals("text-red-300/50", twMerge.merge("text-red-300 text-opacity-50"));
+        assertEquals("border-t-red-300/50 border-b-blue-500/50",
+                twMerge.merge("border-t-red-300 border-b-blue-500 border-opacity-50"));
+    }
+
+    @Test
+    void featuresRenamedClasses() {
+        // Also in docs/what-is-it-for.md
+        assertEquals("shrink-0", twMerge.merge("flex-shrink-0"));
+        assertEquals("bg-red-500 bg-linear-to-r", twMerge.merge("bg-red-500 bg-gradient-to-r"));
+        assertEquals("decoration-red-500 box-decoration-slice",
+                twMerge.merge("decoration-red-500 decoration-slice"));
+        assertEquals("grow", twMerge.merge("flex-grow-0 grow"));
+        assertEquals("hover:text-ellipsis!", twMerge.merge("hover:!overflow-ellipsis"));
+
+        TwMergeConfig config = new TwMergeConfig();
+        config.setRewriteLegacyClassNames(false);
+        assertEquals("flex-shrink-0", new TwMerge(config).merge("flex-shrink-0"));
+    }
+
+    @Test
+    void featuresLegacyImportantModifier() {
+        assertEquals("p-4!", twMerge.merge("!p-4"));
+        assertEquals("hover:p-4!", twMerge.merge("hover:!p-4"));
+        assertEquals("p-4!", twMerge.merge("!p-2 p-4!"));
+        assertEquals("text-lg/7!", twMerge.merge("!text-sm !leading-6 !text-lg/7"));
+        assertEquals("!my-class -m-2!", twMerge.merge("!my-class !-m-2"));
+
+        TwMergeConfig config = new TwMergeConfig();
+        config.setRewriteLegacyImportantModifier(false);
+        assertEquals("hover:!p-4", new TwMerge(config).merge("hover:!p-4"));
+    }
+
+    @Test
     void featuresComposition() {
         assertEquals("some-class another-class yet-another-class so-many-classes",
                 twMerge.merge("some-class", "another-class yet-another-class", "so-many-classes"));

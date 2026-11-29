@@ -92,28 +92,8 @@ twMerge.merge("p-3! p-4! p-5"); // → "p-4! p-5"
 twMerge.merge("right-2! -inset-x-1!"); // → "-inset-x-1!"
 ```
 
-### Supports the legacy `bg-opacity-*` classes
-
-Tailwind CSS v3 set the opacity of a background color with a separate class. Tailwind CSS v4 removed it in favor
-of the `/<value>` syntax. tailwind-merge-java understands the old classes: they do not remove the background
-color, and once the conflicts are resolved the value is moved into the color that survives.
-
-```java
-twMerge.merge("bg-red-300 bg-opacity-50"); // → "bg-red-300/50"
-twMerge.merge("bg-opacity-50 bg-red-300"); // → "bg-red-300/50" (the order does not matter)
-twMerge.merge("bg-red-300 bg-opacity-50 bg-blue-500"); // → "bg-blue-500/50"
-twMerge.merge("bg-red-300 bg-opacity-[0.35]"); // → "bg-red-300/[0.35]"
-twMerge.merge("hover:bg-red-300 hover:bg-opacity-50"); // → "hover:bg-red-300/50"
-```
-
-- The opacity is only applied to the color that has the **same modifiers**: `bg-red-300 hover:bg-opacity-50`
-  is left as it is, because the opacity only applies on hover.
-- A color that already has its own opacity keeps it, as in Tailwind CSS v3: `bg-red-300/25 bg-opacity-50` →
-  `bg-red-300/25`.
-- Without a background color, the `bg-opacity-*` class is kept: `bg-opacity-50` → `bg-opacity-50`.
-- Only `bg-opacity-*` is supported, not `text-opacity-*`, `border-opacity-*` and the like.
-- It is on by default. To get the behavior of the reference library, where `bg-opacity-50` is just another
-  background color, call `config.setLegacyBgOpacity(false)`.
+The leading form of Tailwind CSS v3 (`!p-4`) is supported too, and
+[rewritten to the current one](#moves-the-important-modifier-to-the-end).
 
 ### Supports postfix modifiers
 
@@ -132,6 +112,99 @@ twMerge.merge("p-5 p-2 my-non-tailwind-class p-4"); // → "my-non-tailwind-clas
 ```java
 twMerge.merge("text-red text-secret-sauce"); // → "text-secret-sauce"
 ```
+
+## Updates classes to the current Tailwind CSS syntax
+
+Besides resolving conflicts, tailwind-merge-java rewrites some classes written in the syntax of an older Tailwind
+CSS version into the current one, so the result of `merge` can be used as it is with Tailwind CSS v4. It covers
+the cases below. Only classes that tailwind-merge-java recognizes as Tailwind CSS classes are rewritten, and each
+rewrite can be turned off in the [configuration](./api-reference.md#twmergeconfig). `parse` does not rewrite
+anything.
+
+### Moves the important modifier to the end
+
+Tailwind CSS v3 wrote the important modifier before the utility (`!p-4`). Tailwind CSS v4 writes it at the end
+(`p-4!`) and keeps the old form only as deprecated. `merge` understands both and returns the current one.
+
+```java
+twMerge.merge("!p-4"); // → "p-4!"
+twMerge.merge("hover:!p-4"); // → "hover:p-4!"
+twMerge.merge("!p-2 p-4!"); // → "p-4!" (both syntaxes conflict with each other)
+twMerge.merge("!text-sm !leading-6 !text-lg/7"); // → "text-lg/7!"
+twMerge.merge("!my-class !-m-2"); // → "!my-class -m-2!" (my-class is not a Tailwind class)
+```
+
+> **Note — Changed in 0.5.0**
+>
+> Up to 0.4.0 the `!` stayed where it was written, so the result of `merge` is different now. Also, a leading `!`
+> combined with a `/` modifier could be given the wrong class group: `!text-lg/7` was taken for a text color, so
+> `!text-lg/7 !text-sm` kept both classes. It is now a font size, like `text-lg/7!`.
+
+To keep the `!` where it was written call `config.setRewriteLegacyImportantModifier(false)`.
+
+### Renames classes of older versions
+
+Some classes only changed their name. `merge` understands the old one, resolves its conflicts as the current one
+and returns the current one.
+
+| Old class | Current class |
+| --- | --- |
+| `bg-gradient-to-*` | `bg-linear-to-*` |
+| `decoration-slice`, `decoration-clone` | `box-decoration-slice`, `box-decoration-clone` |
+| `flex-grow`, `flex-grow-*` | `grow`, `grow-*` |
+| `flex-shrink`, `flex-shrink-*` | `shrink`, `shrink-*` |
+| `overflow-ellipsis` | `text-ellipsis` |
+| `order-none` | `order-0` |
+
+```java
+twMerge.merge("flex-shrink-0"); // → "shrink-0"
+twMerge.merge("bg-red-500 bg-gradient-to-r"); // → "bg-red-500 bg-linear-to-r"
+twMerge.merge("decoration-red-500 decoration-slice"); // → "decoration-red-500 box-decoration-slice"
+twMerge.merge("flex-grow-0 grow"); // → "grow"
+twMerge.merge("hover:!overflow-ellipsis"); // → "hover:text-ellipsis!"
+```
+
+> **Note — Changed in 0.5.0**
+>
+> Up to 0.4.0 these classes were returned as written. `flex-grow*`, `flex-shrink*` and `overflow-ellipsis` were
+> not recognized, and `bg-gradient-to-*`, `decoration-slice` and `decoration-clone` were taken for colors, so
+> they removed the real color.
+
+Classes that exist in both versions with a different meaning, like `shadow-sm`, `rounded`, `blur`, `ring` or
+`outline-none`, are **not** renamed: there is no way to know for which version they were written. The
+[upgrade guide](https://tailwindcss.com/docs/upgrade-guide) lists them.
+
+Renaming is on by default; to turn it off call `config.setRewriteLegacyClassNames(false)`.
+
+### Merges the legacy opacity classes
+
+Tailwind CSS v3 set the opacity of a color with a separate class, like `bg-opacity-50`. Tailwind CSS v4 removed
+those classes in favor of the `/<value>` syntax. tailwind-merge-java understands `bg-opacity-*`,
+`text-opacity-*`, `border-opacity-*`, `ring-opacity-*` and `divide-opacity-*`: they do not remove the color, and
+once the conflicts are resolved the value is moved into the color that survives.
+
+```java
+twMerge.merge("bg-red-300 bg-opacity-50"); // → "bg-red-300/50"
+twMerge.merge("bg-opacity-50 bg-red-300"); // → "bg-red-300/50" (the order does not matter)
+twMerge.merge("bg-red-300 bg-opacity-50 bg-blue-500"); // → "bg-blue-500/50"
+twMerge.merge("bg-red-300 bg-opacity-[0.35]"); // → "bg-red-300/[0.35]"
+twMerge.merge("hover:bg-red-300 hover:bg-opacity-50"); // → "hover:bg-red-300/50"
+twMerge.merge("text-red-300 text-opacity-50"); // → "text-red-300/50"
+twMerge.merge("border-t-red-300 border-b-blue-500 border-opacity-50");
+// → "border-t-red-300/50 border-b-blue-500/50"
+```
+
+- The opacity is only applied to the color of the same utility that has the **same modifiers**:
+  `bg-red-300 hover:bg-opacity-50` is left as it is, because the opacity only applies on hover.
+- `border-opacity-*` applies to the border colors of every side.
+- A color that already has its own opacity keeps it, as in Tailwind CSS v3: `bg-red-300/25 bg-opacity-50` →
+  `bg-red-300/25`.
+- Without a color, the opacity class is kept: `bg-opacity-50` → `bg-opacity-50`.
+- The value is added to any color, also to `current` and `inherit`, which Tailwind CSS v3 left opaque.
+- `placeholder-opacity-*` is not supported.
+- It is on by default. To get the behavior of the reference library, where `bg-opacity-50` is just another
+  background color, call `config.setLegacyBgOpacity(false)`; for the other four utilities,
+  `config.setLegacyColorOpacity(false)`.
 
 ## Composition
 
